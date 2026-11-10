@@ -7,7 +7,8 @@ from datasets import load_dataset
 def get_args():
     parser = argparse.ArgumentParser()
     parser.add_argument('-dl', '--data_list', type=list,
-        default=['ecthr_a', 'ecthr_b', 'scotus', 'eurlex', 'ledgar', 'unfair_tos'])
+        default=['ecthr_a', 'scotus', 'ledgar'])
+    
     parser.add_argument('-sl', '--split_list', type=list, default = ['train', 'validation', 'test'])
     parser.add_argument('-ddp', '--data_dir_prefix', type=str, default='data')
     parser.add_argument('-f', '--format', type=str, choices=['linear', 'nn', 'hier'], required=True)
@@ -62,7 +63,7 @@ def get_labels(data, dataset, task):
 
 
 def save_data(data_path, data):
-    with open(data_path, 'w') as f:
+    with open(data_path, 'w', encoding='utf-8') as f:
         for text, label in zip(data['text'], data['labels']):
             assert '\n' not in label+text
             assert '\r' not in label+text
