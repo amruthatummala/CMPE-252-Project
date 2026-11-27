@@ -59,7 +59,7 @@ def linear_run(config):
         datasets = preprocessor.load_data(
             config.train_path, config.test_path, config.eval)
     else:
-        preprocessor = linear.Preprocessor(data_format=config.data_format)
+        preprocessor = linear.Preprocessor(data_format=config.data_format, ngram_range=config.ngram_range)
         datasets = preprocessor.load_data(
             config.train_path,
             config.test_path,

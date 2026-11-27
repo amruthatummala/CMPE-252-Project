@@ -124,6 +124,10 @@ def add_all_arguments(parser):
     parser.add_argument('--linear_technique', type=str, default='1vsrest',
                         choices=['1vsrest', 'thresholding', 'cost_sensitive', 'cost_sensitive_micro'],
                         help='Technique for linear classification (default: %(default)s)')
+    
+    # tf-idf variation
+    parser.add_argument('--ngram_range', nargs=2, type=int, default=[1,1],
+                        help='N-gram range for TF-IDF (default is unigram)')
 
     parser.add_argument('-h', '--help', action='help',
                         help="If you are trying to specify network config such as dropout or activation, use a yaml file instead. "
@@ -157,6 +161,9 @@ def get_config():
     parser.set_defaults(**config)
     args = parser.parse_args()
     config = AttributeDict(vars(args))
+    # make sure its a valid ngram variation
+    if config.ngram_range not in ([1,1], [1,2]):
+        parser.error("ngram_range must be either [1, 1] (unigram) or [1, 2] (bigram)")
 
     config.run_name = '{}_{}_{}'.format(
         config.data_name,

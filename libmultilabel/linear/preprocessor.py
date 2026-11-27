@@ -22,16 +22,18 @@ class Preprocessor:
     see save_pipeline and load_pipeline.
     """
 
-    def __init__(self, data_format: str) -> None:
+    def __init__(self, data_format: str, ngram_range: tuple[int, int] = (1,1)) -> None:
         """Initializes the preprocessor.
 
         Args:
             data_format (str): The data format used. 'svm' for LibSVM format and 'txt' for LibMultiLabel format.
+            ngram_range (tuple[int, int]): The ngram range. (1, 1) for unigram and (1, 2) for bigram.
         """
         if not data_format in {'txt', 'svm'}:
             raise ValueError(f'unsupported data format {data_format}')
 
         self.data_format = data_format
+        self.ngram_range = ngram_range
 
     def load_data(self, train_path: str = '',
                   test_path: str = '',
@@ -126,7 +128,7 @@ class Preprocessor:
         return dict(datasets)
 
     def _generate_tfidf(self, texts):
-        self.vectorizer = TfidfVectorizer()
+        self.vectorizer = TfidfVectorizer(ngram_range=self.ngram_range)
         self.vectorizer.fit(texts)
 
     def _generate_label_mapping(self, labels, classes=None):
