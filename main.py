@@ -161,9 +161,6 @@ def get_config():
     parser.set_defaults(**config)
     args = parser.parse_args()
     config = AttributeDict(vars(args))
-    # make sure its a valid ngram variation
-    if config.ngram_range not in ([1,1], [1,2]):
-        parser.error("ngram_range must be either [1, 1] (unigram) or [1, 2] (bigram)")
 
     config.run_name = '{}_{}_{}'.format(
         config.data_name,
@@ -197,6 +194,10 @@ def check_config(config):
 
     if config.eval and not os.path.exists(config.test_path):
         raise ValueError('--eval is specified but there is no test data set')
+
+    # make sure its a valid ngram variation
+    if config.ngram_range not in ([1,1], [1,2]):
+        raise ValueError("ngram_range must be either [1, 1] (unigram) or [1, 2] (bigram)")
 
 
 def main():
