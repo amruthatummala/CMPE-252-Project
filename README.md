@@ -1,3 +1,6 @@
+This is our fork of the ACL 2023 paper linked below. Our group members are Amrutha Tummala and Aditi Khanna. Our project extends on their work with further experiments.
+
+
 # Linear Classifier: An Often-Forgotten Baseline for Text Classification
 
 This is the code for the ACL 2023 paper "[Linear Classifier: An Often-Forgotten Baseline for Text Classification](https://www.csie.ntu.edu.tw/~cjlin/papers/text_classification_baseline/text_classification_baseline.pdf)". The repository is used to reproduce the experimental results in our paper. If you find our work useful, please consider citing the following paper:
