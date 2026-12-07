@@ -1,5 +1,8 @@
 import os
+import json
+import time
 import logging
+import platform
 from math import ceil
 
 import numpy as np
@@ -50,7 +53,18 @@ def linear_train(datasets, config):
     return model
 
 
+def dump_extra_to_log(log_path, extra):
+    """Add extra information (time, model size, ...) to the log file."""
+    with open(log_path) as fp:
+        result = json.load(fp)
+    result.update(extra)
+    with open(log_path, 'w') as fp:
+        json.dump(result, fp)
+
+
 def linear_run(config):
+    extra = dict()  # time, model size and hardware, only when we train a model
+
     if config.seed is not None:
         np.random.seed(config.seed)
 
@@ -59,7 +73,8 @@ def linear_run(config):
         datasets = preprocessor.load_data(
             config.train_path, config.test_path, config.eval)
     else:
-        preprocessor = linear.Preprocessor(data_format=config.data_format, ngram_range=config.ngram_range)
+        start = time.time()
+        preprocessor = linear.Preprocessor(data_format=config.data_format, ngram_range=tuple(config.ngram_range))
         datasets = preprocessor.load_data(
             config.train_path,
             config.test_path,
@@ -67,15 +82,30 @@ def linear_run(config):
             config.label_file,
             config.include_test_labels,
             config.remove_no_label_data)
+        extra['feature_seconds'] = time.time() - start  # reading the data and TF-IDF
+
+        start = time.time()
         model = linear_train(datasets, config)
+        extra['train_seconds'] = time.time() - start
         linear.save_pipeline(config.checkpoint_dir, preprocessor, model)
 
+        extra['n_features'] = int(model['weights'].shape[0])
+        extra['n_parameters'] = int(model['weights'].size)
+        extra['model_size_mb'] = round(model['weights'].nbytes / 1e6, 3)
+        extra['train_hardware'] = {'platform': platform.platform(), 'cpu_count': os.cpu_count()}
+
     if os.path.exists(config.test_path):
+        start = time.time()
         metric_dict, top_k_idx, top_k_scores = linear_test(
             config, model, datasets)
+        extra['predict_seconds'] = time.time() - start
 
         dump_log(config=config, metrics=metric_dict,
                  split='test', log_path=config.log_path)
+        if not config.eval:
+            extra['total_seconds'] = (extra['feature_seconds'] + extra['train_seconds']
+                                      + extra['predict_seconds'])
+            dump_extra_to_log(config.log_path, extra)
         print(linear.tabulate_metrics(metric_dict, 'test'))
 
         if config.save_k_predictions > 0:

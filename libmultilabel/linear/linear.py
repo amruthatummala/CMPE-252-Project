@@ -375,7 +375,7 @@ def cost_sensitive_one_label(y: np.ndarray,
 
     param_space = [1, 1.33, 1.8, 2.5, 3.67, 6, 13]
 
-    bestScore = -np.Inf
+    bestScore = -np.inf
     for a in param_space:
         cv_options = f'{options} -w1 {a}'
         pred = cross_validate(y, x, cv_options, perm)
@@ -445,7 +445,7 @@ def train_cost_sensitive_micro(y: sparse.csr_matrix, x: sparse.csr_matrix, optio
     l = y.shape[0]
     perm = np.random.permutation(l)
     param_space = [1, 1.33, 1.8, 2.5, 3.67, 6, 13]
-    bestScore = -np.Inf
+    bestScore = -np.inf
 
     logging.info(
         f'Training cost-sensitive model for Micro-F1 on {num_class} labels')

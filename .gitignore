@@ -158,3 +158,8 @@ docs/cli/*.include
 !docs/requirements.txt
 !requirements.txt
 !requirements_parameter_search.txt
+
+data_linear/
+features/
+runs/
+runs_sbert/
