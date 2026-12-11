@@ -1,0 +1,142 @@
+"""Train a linear SVM or logistic regression on the TF-IDF features.
+"""
+import argparse
+import datetime
+import os
+import sys
+from math import ceil
+
+import numpy as np
+import scipy.sparse as sparse
+
+from common import dump_json, hardware_info, read_lml, timer
+
+LIBLINEAR = {"svm": "-s 2", "lr": "-s 0"}  # L2-reg L2-loss SVM / L2-reg logistic regression
+
+
+def load_features(features_dir, dataset, ngram_tag, split):
+    stem = os.path.join(features_dir, f"{dataset}__{ngram_tag}__{split}")
+    import json
+
+    feats = sparse.load_npz(stem + ".npz")
+    with open(stem + ".meta.json") as f:
+        meta = json.load(f)
+    return feats, meta
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--repo", required=True, help="path to text_classification_baseline_code")
+    ap.add_argument("--data-dir", required=True)
+    ap.add_argument("--dataset", help="default: data-dir basename")
+    ap.add_argument("--features-dir", default="features")
+    ap.add_argument("--classifier", choices=["svm", "lr"], required=True)
+    ap.add_argument("--technique", choices=["1vsrest", "thresholding", "cost_sensitive"], default="1vsrest")
+    ap.add_argument("--C", type=float, default=1.0, help="liblinear -c (default 1, like Lin et al.)")
+    ap.add_argument("--multi-class", action="store_true")
+    ap.add_argument("--zero", action="store_true")
+    ap.add_argument("--save-k", type=int, default=100, help="top-k scores saved per test doc (use >= #labels)")
+    ap.add_argument("--eval-batch-size", type=int, default=256)
+    ap.add_argument("--ngram_range", nargs=2, type=int, default=[1, 1])
+    ap.add_argument("--out-dir", default="runs_tfidf")
+    args = ap.parse_args()
+
+    sys.path.insert(0, args.repo)
+    import libmultilabel.linear as linear
+    from sklearn.preprocessing import MultiLabelBinarizer
+
+    np.random.seed(1337)  # same seed as their configs
+    dataset = args.dataset or os.path.basename(os.path.normpath(args.data_dir))
+    times = {}
+
+    # ---- data -----------------------------------------------------------
+    train_labels, _ = read_lml(os.path.join(args.data_dir, "train.txt"))
+    test_labels, _ = read_lml(os.path.join(args.data_dir, "test.txt"))
+    ngram_range = tuple(args.ngram_range)
+    ngram_tag = f"tfidf-{ngram_range[0]}-{ngram_range[1]}"
+    xtr, meta_tr = load_features(args.features_dir, dataset, ngram_tag, "train")
+    xte, meta_te = load_features(args.features_dir, dataset, ngram_tag, "test")
+    assert xtr.shape[0] == len(train_labels) and xte.shape[0] == len(test_labels), "features/labels row mismatch"
+
+    binarizer = MultiLabelBinarizer(sparse_output=True)  # classes from train only, like Preprocessor
+    binarizer.fit(train_labels)
+    ytr = binarizer.transform(train_labels).astype("d")
+    yte = binarizer.transform(test_labels).astype("d")
+
+    # ---- train ----------------------------------------------------------
+    options = f"{LIBLINEAR[args.classifier]} -B 1 -e 0.0001 -c {args.C} -q"
+    train_fn = {
+        "1vsrest": linear.train_1vsrest,
+        "thresholding": linear.train_thresholding,
+        "cost_sensitive": linear.train_cost_sensitive,
+    }[args.technique]
+    with timer(times, "train_seconds"):
+        model = train_fn(ytr, xtr, options)
+
+    # ---- test (mirrors linear_trainer.linear_test) ----------------------
+    metrics = linear.get_metrics(0, ["Micro-F1", "Macro-F1"], yte.shape[1], args.zero, args.multi_class)
+    n = xte.shape[0]
+    k = min(args.save_k, yte.shape[1])
+    top_idx = np.zeros((n, k), dtype="i")
+    top_score = np.zeros((n, k), dtype="d")
+    n_correct = 0
+    with timer(times, "predict_seconds"):
+        for i in range(ceil(n / args.eval_batch_size)):
+            sl = np.s_[i * args.eval_batch_size : (i + 1) * args.eval_batch_size]
+            preds = linear.predict_values(model, xte[sl])
+            target = yte[sl].toarray()
+            metrics.update(preds, target)
+            if args.multi_class:
+                n_correct += int((preds.argmax(1) == target.argmax(1))[target.sum(1) > 0].sum())
+            order = np.argsort(-preds, axis=1)[:, :k]
+            top_idx[sl] = order
+            top_score[sl] = np.take_along_axis(preds, order, axis=1)
+    result = metrics.compute()
+
+    # ---- save -----------------------------------------------------------
+    stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
+    run = f"{dataset}_{ngram_tag}_{args.classifier}_{args.technique}_{stamp}"
+    run_dir = os.path.join(args.out_dir, run)
+    os.makedirs(run_dir, exist_ok=True)
+    classes = binarizer.classes_
+    with open(os.path.join(run_dir, "predictions.txt"), "w") as f:
+        for idx, sc in zip(top_idx, top_score):
+            f.write(" ".join(f"{classes[j]}:{s:.4}" for j, s in zip(idx, sc)) + "\n")
+
+    feat_secs = meta_tr["feature_seconds"]
+    log = {
+        "run": run,
+        "dataset": dataset,
+        "representation": f"tfidf:{ngram_tag}",
+        "ngram_range": list(ngram_range),
+        "classifier": args.classifier,
+        "technique": args.technique,
+        "liblinear_options": options,
+        "multi_class": args.multi_class,
+        "zero": args.zero,
+        "test": [{k_: float(v) for k_, v in result.items()}],  # list, same shape as their logs.json
+        "test_percent": {k_: round(100 * float(v), 2) for k_, v in result.items()},
+        "accuracy_percent": round(100 * n_correct / n, 2) if args.multi_class else None,
+        "feature_seconds": feat_secs,
+        "train_seconds": times["train_seconds"],
+        "predict_seconds": times["predict_seconds"],
+        "total_seconds": feat_secs + times["train_seconds"] + times["predict_seconds"],
+        "n_parameters": int(model["weights"].size),
+        "model_size_mb": round(model["weights"].nbytes / 1e6, 3),
+        "n_train": int(xtr.shape[0]),
+        "n_test": int(n),
+        "n_features": int(xtr.shape[1]),
+        "feature_hardware": meta_tr["hardware"],
+        "train_hardware": hardware_info(),
+    }
+    dump_json(os.path.join(run_dir, "logs.json"), log)
+    print(f"\n{run}")
+    print(f"  Micro-F1 {log['test_percent']['Micro-F1']}   Macro-F1 {log['test_percent']['Macro-F1']}")
+    if log["accuracy_percent"] is not None:
+        print(f"  Accuracy {log['accuracy_percent']}")
+    print(f"  features {feat_secs:.0f}s  train {times['train_seconds']:.1f}s  model {log['model_size_mb']} MB")
+    print(f"  saved to {run_dir}")
+
+
+if __name__ == "__main__":
+    main()
