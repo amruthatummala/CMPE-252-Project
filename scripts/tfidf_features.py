@@ -1,6 +1,5 @@
 """
 Extract TF-IDF features for LibMultiLabel datasets and save them for reuse
-
 """
 import argparse
 import os
@@ -17,6 +16,7 @@ def main():
     ap.add_argument("--dataset", help="name used in output files (default: data-dir basename)")
     ap.add_argument("--out-dir", default="features")
     ap.add_argument("--ngram_range", nargs=2, type=int, default=[1,1], help="N-gram range for TF-IDF (default is unigram)")
+    ap.add_argument("--stop-words", choices=["none", "english"], default="none", help="Stop-word removal option (default is none)")
     ap.add_argument("--force", action="store_true")
 
     args = ap.parse_args()
@@ -24,15 +24,17 @@ def main():
     dataset = args.dataset or os.path.basename(os.path.normpath(args.data_dir))
     ngram_range = tuple(args.ngram_range)
     ngram_tag = f"tfidf-{ngram_range[0]}-{ngram_range[1]}"
+    stop_tag = f"stop-{args.stop_words}"
+    feature_tag = f"{ngram_tag}-{stop_tag}"
     os.makedirs(args.out_dir, exist_ok=True)
     hw = hardware_info()
 
     stems = {
         split: os.path.join(
-            args.out_dir, f"{dataset}__{ngram_tag}__{split}") for split in ["train", "test"]
+            args.out_dir, f"{dataset}__{feature_tag}__{split}") for split in ["train", "test"]
     }
 
-    vectorizer_path = os.path.join(args.out_dir, f"{dataset}__{ngram_tag}__vectorizer.pkl")
+    vectorizer_path = os.path.join(args.out_dir, f"{dataset}__{feature_tag}__vectorizer.pkl")
 
     expected_files = [stems["train"] + ".npz", stems["test"] + ".npz", vectorizer_path]
     if all(os.path.exists(file) for file in expected_files) and not args.force:
@@ -42,7 +44,10 @@ def main():
     train_labels, train_texts = read_lml(os.path.join(args.data_dir, "train.txt"))
     test_labels, test_texts = read_lml(os.path.join(args.data_dir, "test.txt"))
 
-    vectorizer = TfidfVectorizer(ngram_range=ngram_range)
+    stop_words = None
+    if args.stop_words == "english":
+        stop_words = "english"
+    vectorizer = TfidfVectorizer(ngram_range=ngram_range, stop_words=stop_words)
 
     times = {}
     with timer(times, "feature_seconds"):
@@ -63,6 +68,7 @@ def main():
                 "split": split,
                 "representation": "tfidf",
                 "ngram_range": list(ngram_range),
+                "stop_words": args.stop_words,
                 "n_features": features.shape[1],
                 "n_docs": len(texts),
                 "feature_seconds": times["feature_seconds"],

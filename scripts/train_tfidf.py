@@ -14,8 +14,8 @@ from common import dump_json, hardware_info, read_lml, timer
 LIBLINEAR = {"svm": "-s 2", "lr": "-s 0"}  # L2-reg L2-loss SVM / L2-reg logistic regression
 
 
-def load_features(features_dir, dataset, ngram_tag, split):
-    stem = os.path.join(features_dir, f"{dataset}__{ngram_tag}__{split}")
+def load_features(features_dir, dataset, feature_tag, split):
+    stem = os.path.join(features_dir, f"{dataset}__{feature_tag}__{split}")
     import json
 
     feats = sparse.load_npz(stem + ".npz")
@@ -37,7 +37,8 @@ def main():
     ap.add_argument("--zero", action="store_true")
     ap.add_argument("--save-k", type=int, default=100, help="top-k scores saved per test doc (use >= #labels)")
     ap.add_argument("--eval-batch-size", type=int, default=256)
-    ap.add_argument("--ngram_range", nargs=2, type=int, default=[1, 1])
+    ap.add_argument("--ngram_range", nargs=2, type=int, default=[1,1], help="N-gram range for TF-IDF (default is unigram)")
+    ap.add_argument("--stop-words", choices=["none", "english"], default="none", help="Stop-word removal option (default is none)")
     ap.add_argument("--out-dir", default="runs_tfidf")
     args = ap.parse_args()
 
@@ -54,9 +55,15 @@ def main():
     test_labels, _ = read_lml(os.path.join(args.data_dir, "test.txt"))
     ngram_range = tuple(args.ngram_range)
     ngram_tag = f"tfidf-{ngram_range[0]}-{ngram_range[1]}"
-    xtr, meta_tr = load_features(args.features_dir, dataset, ngram_tag, "train")
-    xte, meta_te = load_features(args.features_dir, dataset, ngram_tag, "test")
+    stop_tag = f"stop-{args.stop_words}"
+    feature_tag = f"{ngram_tag}-{stop_tag}"
+    xtr, meta_tr = load_features(args.features_dir, dataset, feature_tag, "train")
+    xte, meta_te = load_features(args.features_dir, dataset, feature_tag, "test")
     assert xtr.shape[0] == len(train_labels) and xte.shape[0] == len(test_labels), "features/labels row mismatch"
+    assert meta_tr["ngram_range"] == list(ngram_range)
+    assert meta_te["ngram_range"] == list(ngram_range)
+    assert meta_tr["stop_words"] == args.stop_words
+    assert meta_te["stop_words"] == args.stop_words
 
     binarizer = MultiLabelBinarizer(sparse_output=True)  # classes from train only, like Preprocessor
     binarizer.fit(train_labels)
@@ -95,7 +102,7 @@ def main():
 
     # ---- save -----------------------------------------------------------
     stamp = datetime.datetime.now().strftime("%Y%m%d%H%M%S")
-    run = f"{dataset}_{ngram_tag}_{args.classifier}_{args.technique}_{stamp}"
+    run = f"{dataset}_{feature_tag}_{args.classifier}_{args.technique}_{stamp}"
     run_dir = os.path.join(args.out_dir, run)
     os.makedirs(run_dir, exist_ok=True)
     classes = binarizer.classes_
@@ -107,8 +114,9 @@ def main():
     log = {
         "run": run,
         "dataset": dataset,
-        "representation": f"tfidf:{ngram_tag}",
+        "representation": f"tfidf:{feature_tag}",
         "ngram_range": list(ngram_range),
+        "stop_words": args.stop_words,
         "classifier": args.classifier,
         "technique": args.technique,
         "liblinear_options": options,
