@@ -10,7 +10,7 @@ import time
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-from common import read_data
+from common import read_lml
 
 
 def get_args():
@@ -70,7 +70,7 @@ def main():
         if os.path.exists(path + '.npy'):
             print(f'{path}.npy already exists, delete it to run again')
             continue
-        _, texts = read_data(os.path.join(args.data_dir, f'{split}.txt'))
+        _, texts = read_lml(os.path.join(args.data_dir, f'{split}.txt'))
         print(f'[{dataset}/{split}] {len(texts)} docs, chunk_tokens={chunk_size}, device={model.device}')
         start_time = time.time()
         features, num_chunks = embed_texts(model, texts, chunk_size, args.max_chunks)

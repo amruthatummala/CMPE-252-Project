@@ -14,7 +14,7 @@ import time
 import numpy as np
 import scipy.sparse as sparse
 
-from common import read_data
+from common import read_lml
 
 
 def get_args():
@@ -46,8 +46,8 @@ def main():
     np.random.seed(1337)  # same seed as the configs
     dataset = os.path.basename(os.path.normpath(args.data_dir))
 
-    train_labels, _ = read_data(os.path.join(args.data_dir, 'train.txt'))
-    test_labels, _ = read_data(os.path.join(args.data_dir, 'test.txt'))
+    train_labels, _ = read_lml(os.path.join(args.data_dir, 'train.txt'))
+    test_labels, _ = read_lml(os.path.join(args.data_dir, 'test.txt'))
     x_train, train_meta = load_features(dataset, args.model_tag, 'train')
     x_test, test_meta = load_features(dataset, args.model_tag, 'test')
     binarizer = MultiLabelBinarizer(sparse_output=True)  # the classes come from the training set only

@@ -15,7 +15,7 @@ import os
 
 import numpy as np
 
-from common import count_tokens, read_data
+from common import count_tokens, read_lml
 
 GROUPS = ['<512', '512-2000', '2000+']
 
@@ -80,7 +80,7 @@ def get_f1(gold, pred):
 
 def main():
     args = get_args()
-    gold_labels, texts = read_data(args.test_file)
+    gold_labels, texts = read_lml(args.test_file)
     tokens = count_tokens(texts, args.tokenizer)
     group_ids = np.digitize(tokens, [512, 2000])
     dataset = os.path.basename(os.path.dirname(os.path.abspath(args.test_file)))
