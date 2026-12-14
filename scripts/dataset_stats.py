@@ -1,9 +1,3 @@
-# Dataset statistics, and the gap between published BERT and our best linear model.
-# Usage: python scripts/dataset_stats.py --data data_linear/ecthr_a data_linear/scotus \
-#          data_linear/ledgar data_linear/20_newsgroups --results results.csv
-# results.csv has the columns dataset,model,micro_f1,macro_f1. The model 'bert' is the published
-# BERT score, 'longformer' is ignored, and every other row is one of our linear runs.
-# gap = BERT minus our best linear score (positive means BERT is ahead).
 import argparse
 import csv
 import os

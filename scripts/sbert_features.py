@@ -1,6 +1,3 @@
-# Sentence-BERT features: split each document into chunks, embed them, and average.
-# Usage: python scripts/sbert_features.py --data-dir data_linear/20_newsgroups
-# Saves features/<dataset>__<model>__<split>.npy and a .meta.json with the time and hardware.
 import argparse
 import json
 import os

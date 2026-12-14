@@ -1,8 +1,3 @@
-# Train a linear SVM or logistic regression on the Sentence-BERT features (run sbert_features.py first).
-# Usage: python scripts/train_sbert.py --repo . --data-dir data_linear/20_newsgroups --classifier svm --multi-class
-# It uses the training and metric code from libmultilabel, so the F1 scores are computed
-# the same way as in the TF-IDF runs. Use --multi-class for scotus, ledgar and 20_newsgroups,
-# and --zero for ecthr_a (same as run_experiments.sh).
 import argparse
 import datetime
 import json
