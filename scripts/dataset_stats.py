@@ -11,7 +11,7 @@ from collections import Counter
 
 import numpy as np
 
-from common import count_tokens, read_data
+from common import count_tokens, read_lml
 
 
 def dataset_name(path):
@@ -19,8 +19,8 @@ def dataset_name(path):
 
 
 def stats_for(path, tokenizer_name):
-    tr_lab, tr_txt = read_data(os.path.join(path, "train.txt"))
-    te_lab, te_txt = read_data(os.path.join(path, "test.txt"))
+    tr_lab, tr_txt = read_lml(os.path.join(path, "train.txt"))
+    te_lab, te_txt = read_lml(os.path.join(path, "test.txt"))
     labels, texts = tr_lab + te_lab, tr_txt + te_txt
     words = np.array([len(t.split()) for t in texts])
     row = {

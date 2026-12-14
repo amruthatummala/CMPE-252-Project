@@ -1,7 +1,13 @@
+import json
+import os
+import platform
+import time
+from contextlib import contextmanager
+
 import numpy as np
 
 
-def read_data(data_path):
+def read_lml(data_path):
     # one document per line: "label1 label2<TAB>text" (labels can be empty)
     labels, texts = [], []
     with open(data_path, encoding='utf-8') as f:
@@ -24,3 +30,39 @@ def count_tokens(texts, tokenizer_name):
         encoded = tokenizer(texts[i:i+500], add_special_tokens=False)
         counts += [len(ids) for ids in encoded['input_ids']]
     return np.array(counts)
+
+
+@contextmanager
+def timer(store, key):
+    # with timer(times, 'train_seconds'): ...  saves the elapsed time in times['train_seconds']
+    start_time = time.perf_counter()
+    try:
+        yield
+    finally:
+        store[key] = time.perf_counter() - start_time
+
+
+def hardware_info():
+    info = {'platform': platform.platform(), 'python': platform.python_version(),
+            'cpu_count': os.cpu_count(), 'cpu_model': None, 'gpu': None}
+    try:
+        with open('/proc/cpuinfo') as f:
+            for line in f:
+                if line.startswith('model name'):
+                    info['cpu_model'] = line.split(':', 1)[1].strip()
+                    break
+    except OSError:
+        pass
+    try:
+        import torch
+        if torch.cuda.is_available():
+            info['gpu'] = torch.cuda.get_device_name(0)
+    except Exception:
+        pass
+    return info
+
+
+def dump_json(path, obj):
+    os.makedirs(os.path.dirname(path) or '.', exist_ok=True)
+    with open(path, 'w') as f:
+        json.dump(obj, f, indent=2)
