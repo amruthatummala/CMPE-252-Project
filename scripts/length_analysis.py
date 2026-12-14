@@ -1,13 +1,3 @@
-# Micro-F1 and macro-F1 by document length, from saved test predictions.
-# Usage: python scripts/length_analysis.py --test-file data_linear/scotus/test.txt --multi-class \
-#          --pred svm=runs/scotus_l2svm_.../predictions.txt --out length_scotus.csv
-# The predictions come from main.py (with --save_k_predictions, which must equal the number of
-# classes) or from train_sbert.py. Line i of a predictions file is test document i.
-# Documents are grouped by BERT token count: under 512, 512 to 2000, and 2000+.
-# Multi-class: the highest scoring class is the prediction. Multi-label: every class with score > 0.
-# --multi-class and --zero mean the same as in run_experiments.sh.
-# macro_f1 divides by all classes, so a class missing from a small group counts as 0.
-# macro_f1_present only averages over the classes that appear in the group.
 import argparse
 import csv
 import json
