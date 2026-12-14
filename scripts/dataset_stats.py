@@ -1,18 +1,9 @@
-"""Dataset statistics for the "does anything predict the BERT gap?" analysis.
-
-    python dataset_stats.py --data data_linear/ecthr_a data_linear/scotus \\
-        data_linear/ledgar data_linear/20ng --out dataset_stats.csv
-
-For each dataset (train and test together) it reports the number of documents and labels,
-average and median words, average BERT tokens, the share of documents over 512 tokens,
-labels per document, the share with no label, and how big the most common label is.
-
-To also get the gap table, pass --results with a CSV of dataset,model,micro_f1,macro_f1.
-The model name "bert" is the published BERT score and "longformer" is ignored here; every other row is one of our linear runs.
-The gap is BERT minus our best linear score on each dataset (positive means BERT is ahead).
-There are only a few datasets, so this is a table to look at and not a regression.
-published_bert.csv has the BERT numbers from Lin et al.'s README to start from.
-"""
+# Dataset statistics, and the gap between published BERT and our best linear model.
+# Usage: python scripts/dataset_stats.py --data data_linear/ecthr_a data_linear/scotus \
+#          data_linear/ledgar data_linear/20_newsgroups --results results.csv
+# results.csv has the columns dataset,model,micro_f1,macro_f1. The model 'bert' is the published
+# BERT score, 'longformer' is ignored, and every other row is one of our linear runs.
+# gap = BERT minus our best linear score (positive means BERT is ahead).
 import argparse
 import csv
 import os
@@ -20,16 +11,16 @@ from collections import Counter
 
 import numpy as np
 
-from common import Tokenizer, read_lml
+from common import count_tokens, read_data
 
 
 def dataset_name(path):
     return os.path.basename(os.path.normpath(path))
 
 
-def stats_for(path, tokenizer):
-    tr_lab, tr_txt = read_lml(os.path.join(path, "train.txt"))
-    te_lab, te_txt = read_lml(os.path.join(path, "test.txt"))
+def stats_for(path, tokenizer_name):
+    tr_lab, tr_txt = read_data(os.path.join(path, "train.txt"))
+    te_lab, te_txt = read_data(os.path.join(path, "test.txt"))
     labels, texts = tr_lab + te_lab, tr_txt + te_txt
     words = np.array([len(t.split()) for t in texts])
     row = {
@@ -45,8 +36,8 @@ def stats_for(path, tokenizer):
     counts = Counter(c for l in labels for c in l)
     total = sum(counts.values())
     row["top_label_share_pct"] = round(100 * max(counts.values()) / total, 1) if total else 0.0
-    if tokenizer is not None:
-        tok = tokenizer.count(texts)
+    if tokenizer_name != 'whitespace':
+        tok = count_tokens(texts, tokenizer_name)
         row["avg_tokens"] = round(float(tok.mean()), 1)
         row["pct_over_512_tokens"] = round(100 * float(np.mean(tok > 512)), 1)
     return row
@@ -72,15 +63,14 @@ def read_results(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser()
     ap.add_argument("--data", nargs="+", required=True, help="dataset folders with train.txt/test.txt")
     ap.add_argument("--tokenizer", default="bert-base-uncased", help="'whitespace' to skip BERT tokens")
     ap.add_argument("--results", help="CSV: dataset,model,micro_f1,macro_f1 (model 'bert' = published BERT)")
     ap.add_argument("--out", default="dataset_stats.csv")
     args = ap.parse_args()
 
-    tok = Tokenizer(args.tokenizer) if args.tokenizer != "whitespace" else None
-    rows = [stats_for(p, tok) for p in args.data]
+    rows = [stats_for(p, args.tokenizer) for p in args.data]
 
     if args.results:
         bert, best = read_results(args.results)
